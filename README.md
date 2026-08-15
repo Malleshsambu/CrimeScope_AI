@@ -1,199 +1,1098 @@
-<div align="center">
-🔴 CrimeScope AI
-Real-Time Urban Crime Intelligence & Predictive Policing Platform
-Kafka → Spark Structured Streaming → HDFS/Hive (Medallion) → XGBoost / LightGBM / CatBoost / LSTM → Streamlit
-![Python](https://img.shields.io/badge/python-3.10-blue?logo=python&logoColor=white)
-![Spark](https://img.shields.io/badge/Apache%20Spark-3.4-E25A1C?logo=apachespark&logoColor=white)
-![Kafka](https://img.shields.io/badge/Apache%20Kafka-7.4-231F20?logo=apachekafka&logoColor=white)
-![Hadoop](https://img.shields.io/badge/Hadoop%20HDFS-3.2-66CCFF?logo=apachehadoop&logoColor=black)
-![Hive](https://img.shields.io/badge/Apache%20Hive-2.3-FDEE21?logo=apachehive&logoColor=black)
-![Streamlit](https://img.shields.io/badge/Streamlit-live%20dashboard-FF4B4B?logo=streamlit&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker%20Compose-8%20services-2496ED?logo=docker&logoColor=white)
-</div>
+# 🔴 CrimeScope AI
+
+### Real-Time Urban Crime Intelligence & Predictive Risk Analytics Platform
+
+> **CrimeScope AI** is an end-to-end Big Data and Machine Learning platform that ingests crime events through **Apache Kafka**, processes them using **Apache Spark Structured Streaming**, stores data across a **Bronze → Silver → Gold Medallion Architecture** using **HDFS + Hive**, applies Machine Learning models for crime-risk prediction, and presents the results through an interactive **Streamlit dashboard**.
+
+<p align="center">
+
+**Kafka → Spark → HDFS/Hive → ML → Streamlit**
+
+</p>
+
 ---
-CrimeScope AI turns Chicago's public crime dataset (~7 million records, 2001–present) from a static archive into a live operational pipeline. It streams incoming crime events in real time, lands them through a proper Bronze → Silver → Gold medallion architecture on HDFS/Hive, and scores every event with a real trained ML model — not a placeholder — surfacing it all on a live dashboard.
-> 📦 Dataset: [Crimes — 2001 to Present (Kaggle)](https://www.kaggle.com/datasets/utkarshx27/crimes-2001-to-present)
+
+## 📌 Project Overview
+
+CrimeScope AI is designed to demonstrate how a modern data platform can transform large-scale and streaming crime data into actionable intelligence.
+
+The system combines:
+
+* 📡 **Real-time event streaming**
+* ⚡ **Apache Spark Structured Streaming**
+* 🗄️ **HDFS distributed storage**
+* 🐝 **Apache Hive data warehousing**
+* 🥉 **Bronze / Silver / Gold Medallion Architecture**
+* 🤖 **Machine Learning-based risk prediction**
+* 🗺️ **Geospatial crime visualization**
+* 📊 **Interactive Streamlit analytics dashboard**
+* 🐳 **Docker-based infrastructure**
+* 🐍 **Python-based ML and data processing**
+
+The project uses historical Chicago crime data for analytics and model development while also supporting simulated/live crime-event streaming through Kafka.
+
 ---
-Table of Contents
-Problem Statement
-What's Actually Being Predicted
-Architecture
-Medallion Data Flow
-Tech Stack
-Project Structure
-Getting Started
-Running the Pipeline
-Dashboard Tour
-Model Performance
-Known Limitations
-Documentation
-License
+
+# 🏗️ Architecture
+
+```text
+                         ┌──────────────────────────┐
+                         │   Chicago Crime Dataset  │
+                         │   Historical / Batch Data│
+                         └────────────┬─────────────┘
+                                      │
+                                      ▼
+                              ┌──────────────┐
+                              │    HDFS      │
+                              │ Raw Dataset  │
+                              └──────┬───────┘
+                                     │
+                                     ▼
+                              ┌──────────────┐
+                              │    Hive      │
+                              │    Bronze    │
+                              └──────┬───────┘
+                                     │
+                                     ▼
+                              ┌──────────────┐
+                              │    Silver    │
+                              │ Basic Clean  │
+                              └──────┬───────┘
+                                     │
+                                     ▼
+                              ┌──────────────┐
+                              │     Gold     │
+                              │ Features +   │
+                              │ Outlier Clean│
+                              └──────┬───────┘
+                                     │
+                                     ▼
+                              ┌──────────────┐
+                              │ ML Training  │
+                              │ XGBoost      │
+                              │ LightGBM     │
+                              │ CatBoost     │
+                              │ LSTM         │
+                              └──────┬───────┘
+                                     │
+                                     ▼
+                              ┌──────────────┐
+                              │ Risk Scoring │
+                              └──────┬───────┘
+                                     │
+                ┌────────────────────┴────────────────────┐
+                │                                         │
+                ▼                                         ▼
+        ┌──────────────┐                         ┌────────────────┐
+        │    Kafka     │                         │   Streamlit    │
+        │ Crime Events │                         │   Dashboard    │
+        └──────┬───────┘                         └───────┬────────┘
+               │                                         │
+               ▼                                         ▼
+        ┌──────────────┐                         ┌────────────────┐
+        │    Spark     │                         │ Heatmaps       │
+        │ Structured   │                         │ Predictions    │
+        │  Streaming   │                         │ Analytics      │
+        └──────┬───────┘                         │ Live Feed      │
+               │                                 └────────────────┘
+               ▼
+        ┌──────────────┐
+        │ HDFS Bronze  │
+        │ Silver / Gold│
+        └──────────────┘
+```
+
 ---
-Problem Statement
-Police departments generate massive volumes of crime data, but it's typically used only retrospectively — for filing reports and after-the-fact review — rather than proactively, to flag risk in real time or guide patrol allocation. There's no live signal telling a dispatcher which incoming incident is likely to escalate, or which district is trending toward a spike over the next few days.
-CrimeScope AI closes that gap: it ingests crime events as a continuous stream, stores them through a governed batch + streaming architecture, and converts raw incident data into two actionable predictions — a per-event violence risk score and a district-level short-term crime forecast — served live.
-What's Actually Being Predicted
-Two distinct problems, two distinct models — because they answer different operational questions.
-	XGBoost / LightGBM / CatBoost	LSTM
-Question	Is this specific incoming event likely violent?	Is this district trending toward more crime?
-Type	Binary classification	Time-series forecasting
-Target	`is_violent` (HOMICIDE, ASSAULT, ROBBERY, BATTERY, KIDNAPPING, CRIM SEXUAL ASSAULT, WEAPONS VIOLATION → 1, else 0)	Next day's crime count, per district
-Input	Lat/Lon, District/Beat/Ward/Community Area, Hour, Day of Week, Month, Location Description (target-encoded), distance to nearest crime hotspot	Preceding 14 days of daily crime counts for that district
-Granularity	Single event	District, aggregated over time
-Crime type, FBI code, and arrest status are deliberately excluded as model inputs — using them would mean predicting the label from a proxy of itself, or from information only known after the event, defeating the purpose of a genuinely predictive score.
-Architecture
+
+# 🔄 Data Pipeline
+
+CrimeScope follows a **Lambda-style architecture**, combining batch processing for historical data with streaming processing for continuously arriving events.
+
+### Batch Layer
+
+```text
+Historical CSV
+     ↓
+HDFS
+     ↓
+Bronze
+     ↓
+Silver
+     ↓
+Gold
+     ↓
+Feature Engineering
+     ↓
+ML Training
+     ↓
+Risk Prediction
 ```
-Chicago CSV (7M records)
-        │
-        ▼
-┌────────────────────────────────────────────┐
-│  KAFKA — producer_crimes.py                  │  host process, dual listeners
-│  Publishes raw (unscored) events → topic      │  (localhost:9092 / kafka:29092)
-│  'crime-events'                               │
-└────────────────────────────────────────────┘
-        │
-        ▼
-┌────────────────────────────────────────────┐
-│  SPARK STRUCTURED STREAMING                   │  runs inside the `spark`
-│  stream_processor.py                          │  container (docker network
-│  Bronze → Silver → Gold, every 30s            │  DNS resolves namenode/hive)
-└────────────────────────────────────────────┘
-        │
-        ▼
-┌────────────────────────────────────────────┐
-│  HDFS + HIVE (medallion)                      │  namenode + datanode +
-│  crimescope_bronze / _silver / _gold          │  hive + hive-metastore-
-│                                                │  postgresql
-└────────────────────────────────────────────┘
-        │
-        ▼
-┌────────────────────────────────────────────┐
-│  ML LAYER                                     │
-│  XGBoost · LightGBM · CatBoost  → risk score  │
-│  LSTM                           → hotspot fc. │
-│  SHAP                           → explainability│
-└────────────────────────────────────────────┘
-        │
-        ▼
-┌────────────────────────────────────────────┐
-│  STREAMLIT DASHBOARD — dashboard/app.py       │
-│  Live feed · Heatmap · Prediction · Analytics │
-└────────────────────────────────────────────┘
+
+### Streaming Layer
+
+```text
+Crime Event
+     ↓
+Kafka Producer
+     ↓
+Kafka Topic: crime-events
+     ↓
+Spark Structured Streaming
+     ↓
+Bronze
+     ↓
+Silver
+     ↓
+Gold Feature Layer
+     ↓
+ML Risk Scoring
+     ↓
+Alert / Dashboard
 ```
-8 Docker containers, all networked and verified end-to-end: `zk`, `kafka`, `namenode`, `datanode`, `hive-metastore-postgresql`, `hive`, `spark`, `spark-worker`.
-Medallion Data Flow
-Layer	Responsibility	Where
-Bronze	Raw ingested events, untouched	`crimescope_bronze.crime_events_raw`
-Silver	Basic cleaning only — null-drop, dedupe on `event_id`, timestamp parsing, coarse Chicago bounding-box check	`crimescope_silver.crime_events_clean`
-Gold (features)	Advanced cleaning (IQR-based outlier removal on lat/lon) + feature engineering (cyclic hour/month encoding, hotspot distance, location-risk encoding)	`crimescope_gold.crime_events_features` → exported to `data/gold_export.csv`
-Gold (serving)	ML-scored output, built from the Gold feature layer	`crime_risk_scores`, `hotspot_predictions`, `alert_log`, `district_daily_summary`
-All model training scripts and the dashboard's analytics pages read from `data/gold_export.csv` (Gold layer) via a single shared resolver, `ml/paths.py`, with the raw CSV only used as an offline fallback — so training and the UI can never silently drift onto different data.
-There is exactly one function in the entire codebase that produces a `risk_score` — `ml/predict.py::predict_event()`. Every caller (live dashboard feed, Kafka batch scorer, Spark Gold-layer writer, Hive batch loader) routes through it. No component computes a risk score with `random.uniform()`.
-Tech Stack
-Layer	Technology
-Message queue	Apache Kafka
-Stream processing	Apache Spark Structured Streaming
-Distributed storage	HDFS
-SQL-on-Hadoop	Apache Hive (Postgres-backed metastore)
-ML — classification	XGBoost, LightGBM, CatBoost (compared side by side)
-ML — time series	LSTM (TensorFlow/Keras), per-district scaling
-Explainability	SHAP
-Dashboard	Streamlit + Folium + Plotly
-Orchestration	Docker Compose
-Project Structure
+
+---
+
+# 🥉 Medallion Architecture
+
+The project implements a **Bronze → Silver → Gold** data architecture.
+
+## Bronze Layer
+
+The Bronze layer stores data as close as possible to its original form.
+
+### Responsibilities
+
+* Raw ingestion
+* Schema preservation
+* Ingestion timestamps
+* Source tracking
+* Partitioning by ingestion date
+
+Example:
+
+```text
+crimescope_bronze.crime_events_raw
 ```
+
+---
+
+## 🥈 Silver Layer
+
+The Silver layer performs basic data quality operations.
+
+### Operations
+
+* Null handling
+* Duplicate removal
+* Timestamp parsing
+* Latitude/longitude validation
+* Data type conversion
+* Basic Chicago geographic boundary validation
+* Violent-crime classification
+
+Example:
+
+```text
+crimescope_silver.crime_events_clean
+```
+
+---
+
+## 🥇 Gold Layer
+
+The Gold layer contains analytics-ready and ML-ready data.
+
+### Advanced processing
+
+* Statistical outlier removal
+* Feature engineering
+* Temporal features
+* Cyclic encoding
+* Crime classification
+* ML-ready feature preparation
+
+Important engineered features include:
+
+```text
+hour
+day_of_week
+month
+is_weekend
+is_night
+hour_sin
+hour_cos
+month_sin
+month_cos
+```
+
+The Gold feature table is:
+
+```text
+crimescope_gold.crime_events_features
+```
+
+The project also exports the Gold dataset to:
+
+```text
+data/gold_export.csv
+```
+
+so the Python ML pipeline can train directly from the processed Gold layer.
+
+---
+
+# 📡 Real-Time Streaming
+
+CrimeScope uses **Apache Kafka** as the event streaming platform.
+
+The producer generates crime events containing information such as:
+
+```text
+event_id
+case_number
+timestamp
+crime_type
+description
+location
+latitude
+longitude
+district
+beat
+ward
+community_area
+arrest
+domestic
+city
+source
+```
+
+Events are published to:
+
+```text
+crime-events
+```
+
+Kafka acts as the decoupled message layer between event generation and Spark processing.
+
+---
+
+# ⚡ Spark Structured Streaming
+
+Apache Spark Structured Streaming consumes the Kafka topic and processes incoming crime events.
+
+The streaming pipeline performs:
+
+```text
+Kafka
+  ↓
+JSON Parsing
+  ↓
+Bronze
+  ↓
+Silver Cleaning
+  ↓
+Gold Feature Engineering
+  ↓
+ML Risk Scoring
+  ↓
+Alert / Output
+```
+
+The streaming application performs:
+
+* Kafka ingestion
+* JSON parsing
+* Schema enforcement
+* Null filtering
+* Deduplication
+* Geographic validation
+* Temporal feature extraction
+* Cyclic feature engineering
+* ML-based risk scoring
+* Parquet output
+* Checkpointing
+
+Streaming checkpoints are maintained in HDFS to provide fault-tolerant processing.
+
+---
+
+# 🐝 Apache Hive
+
+Hive is used as the SQL-based warehouse layer on top of the Hadoop ecosystem.
+
+The project creates separate databases for the medallion layers:
+
+```text
+crimescope_bronze
+crimescope_silver
+crimescope_gold
+```
+
+This provides a clear separation between:
+
+```text
+Raw Data
+    ↓
+Clean Data
+    ↓
+Analytics / ML Data
+```
+
+Hive tables are stored using Parquet on HDFS.
+
+---
+
+# 🗄️ HDFS
+
+HDFS provides distributed storage for the Big Data pipeline.
+
+The project uses HDFS locations for:
+
+```text
+Bronze raw events
+Silver cleaned events
+Gold feature data
+Gold risk scores
+Alert logs
+Spark checkpoints
+```
+
+Example:
+
+```text
+hdfs://namenode:9000/crimescope/
+```
+
+This demonstrates the separation between:
+
+* Compute → Spark
+* Storage → HDFS
+* Warehouse → Hive
+* Streaming → Kafka
+
+---
+
+# 🤖 Machine Learning
+
+CrimeScope includes multiple Machine Learning models for crime-risk prediction.
+
+### Models
+
+| Model    | Purpose                                      |
+| -------- | -------------------------------------------- |
+| XGBoost  | Primary risk prediction model                |
+| LightGBM | Gradient boosting comparison                 |
+| CatBoost | Alternative boosting model                   |
+| LSTM     | Sequential / temporal crime-pattern modeling |
+
+The dashboard can compare predictions from multiple trained models.
+
+---
+
+# 🎯 Risk Prediction
+
+The primary prediction task is to estimate the probability that a crime event belongs to a **violent/high-risk category**.
+
+The prediction pipeline uses features such as:
+
+```text
+Latitude
+Longitude
+Hour
+Day of Week
+Month
+District
+Location Description
+Weekend Indicator
+Night Indicator
+Temporal Features
+Encoded Location Features
+```
+
+The model produces a risk score.
+
+Example:
+
+```text
+Risk Score: 0.82
+Risk Level: CRITICAL
+```
+
+Risk levels are categorized as:
+
+```text
+0.00 – 0.49  → MODERATE
+0.50 – 0.74  → HIGH
+0.75 – 1.00  → CRITICAL
+```
+
+---
+
+# 🧠 Feature Engineering
+
+The project performs several types of feature engineering.
+
+### Temporal Features
+
+```text
+hour
+day_of_week
+month
+year
+```
+
+### Behavioral Features
+
+```text
+is_weekend
+is_night
+is_violent
+```
+
+### Cyclic Encoding
+
+Time is represented using sine/cosine transformations:
+
+```text
+hour_sin
+hour_cos
+
+month_sin
+month_cos
+```
+
+This allows models to understand the cyclical nature of time.
+
+For example:
+
+```text
+23:00 → 00:00
+```
+
+are treated as close points in the time cycle rather than being numerically far apart.
+
+---
+
+# 🗺️ Geospatial Analytics
+
+CrimeScope generates interactive crime maps using **Folium**.
+
+The system provides:
+
+* Crime heatmaps
+* High-risk event markers
+* Geographic risk visualization
+* Crime-type information
+* Risk scores
+* District information
+* Live event indicators
+
+Generated map:
+
+```text
+dashboard/heatmap.html
+```
+
+The map focuses on Chicago crime activity and highlights areas with higher concentrations of risk.
+
+---
+
+# 📊 Streamlit Dashboard
+
+The Streamlit dashboard provides a unified interface for exploring the entire platform.
+
+### Dashboard Sections
+
+#### 🔴 Live Dashboard
+
+Displays:
+
+* Live crime events
+* Total events
+* Critical events
+* Violent events
+* Risk history
+* Event feed
+* Kafka status
+
+Two modes are supported:
+
+```text
+Demo Mode
+Kafka Live Stream
+```
+
+---
+
+#### 🗺️ Crime Heatmap
+
+Interactive geographic visualization of crime events and risk.
+
+---
+
+#### 🤖 ML Prediction
+
+Allows crime-event risk prediction using trained models.
+
+The dashboard can also compare predictions across available ML models.
+
+---
+
+#### 📊 Data Analysis
+
+Provides historical crime analytics and visualizations.
+
+Examples include:
+
+* Crime trends
+* Crime types
+* Temporal patterns
+* Violent vs non-violent crimes
+* Geographic distributions
+
+---
+
+#### ⚙️ System Status
+
+Provides visibility into the availability of:
+
+* Kafka
+* Spark
+* ML models
+* Data sources
+* Streaming components
+
+---
+
+# 🐳 Docker Infrastructure
+
+The Big Data infrastructure is containerized using Docker Compose.
+
+The project uses containers for:
+
+```text
+ZooKeeper
+Kafka
+HDFS NameNode
+HDFS DataNode
+Hive Metastore PostgreSQL
+Hive
+Spark
+Spark Worker
+```
+
+This makes it possible to reproduce the Big Data environment without manually installing every distributed-system component on the host machine.
+
+---
+
+# 📁 Project Structure
+
+```text
 CrimeScope/
-├── docker-compose.yml       # 8-service stack: Kafka, HDFS, Hive, Spark
-├── start_demo.sh            # One-command startup (--with-hive for full batch pipeline)
-├── stop_demo.sh
-├── requirements.txt
-├── explore.py                # Initial EDA on the raw dataset
-├── CHANGES.md / FIXES.md     # Full engineering changelog — see Documentation below
 │
-├── kafka/
-│   └── producer_crimes.py    # Streams raw (unscored) events into Kafka
+├── dashboard/
+│   ├── app.py
+│   └── heatmap.html
 │
-├── spark/
-│   ├── stream_processor.py   # Kafka → Bronze → Silver → Gold, streaming
-│   ├── hive_loader.py        # Full-history batch load through the same medallion layers
-│   └── verify_hive.py        # Spark-SQL verification (bypasses Hive's flaky local-MR CLI)
+├── data/
+│   └── <datasets excluded from Git>
 │
 ├── hive/
-│   ├── create_tables.sql     # Bronze/Silver/Gold + serving table DDL
+│   ├── create_tables.sql
 │   └── upload_to_hdfs.sh
 │
+├── kafka/
+│   └── producer_crimes.py
+│
 ├── ml/
-│   ├── paths.py               # Single source of truth for dataset path resolution
-│   ├── feature_engineering.py # Shared feature encoders (hotspot distance, location risk)
+│   ├── feature_engineering.py
+│   ├── generate_maps.py
+│   ├── paths.py
+│   ├── predict.py
 │   ├── train_xgboost.py
 │   ├── train_lightgbm.py
 │   ├── train_catboost.py
-│   ├── train_lstm.py          # Per-district scaling
-│   └── predict.py             # THE single risk-scoring entry point
+│   ├── train_lstm.py
+│   ├── lstm_hotspot.h5
+│   └── lstm_scaler.pkl
 │
-├── dashboard/
-│   └── app.py                 # Streamlit app — 5 pages, 3-model comparison
+├── plots/
+│   ├── feature_importance.png
+│   └── shap_importance.png
 │
-└── plots/                     # SHAP + feature-importance charts
+├── spark/
+│   ├── stream_processor.py
+│   ├── hive_loader.py
+│   └── verify_hive.py
+│
+├── docker-compose.yml
+├── requirements.txt
+├── explore.py
+├── start_demo.sh
+├── stop_demo.sh
+├── CHANGES.md
+└── FIXES.md
 ```
-Getting Started
-Prerequisites
-Docker + Docker Compose
-Python 3.10/3.11 (see note on `kafka-python` below)
-~4GB free disk for Docker images, plus room for the dataset (~1.6GB CSV)
-> **Note:** `kafka-python==2.0.2` has no official release for Python 3.12+. On a newer interpreter, swap in `kafka-python-ng` (same `import kafka`) or pin to Python 3.10/3.11.
-Setup
-```bash
-git clone <this-repo>
-cd CrimeScope
 
-# Download the dataset from Kaggle and place it at:
-#   data/Crimes_-_2001_to_Present.csv
-# (ml/paths.py resolves this relative to the project root automatically)
+---
 
-chmod +x start_demo.sh stop_demo.sh
-./start_demo.sh              # streaming path only: Docker + Kafka + Spark Streaming + dashboard
-# or
-./start_demo.sh --with-hive  # also runs the full Bronze/Silver/Gold batch pipeline
-```
-Running the Pipeline
-`start_demo.sh` handles the full sequence automatically:
-Creates/activates a Python venv, installs `requirements.txt`
-Starts all 8 Docker containers
-Trains XGBoost/LightGBM/LSTM if models aren't already saved
-(`--with-hive` only) creates Hive databases, uploads the CSV to HDFS, runs the full medallion batch load, verifies row counts
-Starts the Kafka producer and Spark Structured Streaming job (inside the `spark` container, so Docker-network hostnames resolve correctly)
-Launches the Streamlit dashboard at `http://localhost:8501`
+# 🛠️ Technology Stack
+
+| Category            | Technology                        |
+| ------------------- | --------------------------------- |
+| Programming         | Python                            |
+| Big Data Processing | Apache Spark                      |
+| Stream Processing   | Spark Structured Streaming        |
+| Message Broker      | Apache Kafka                      |
+| Distributed Storage | HDFS                              |
+| Data Warehouse      | Apache Hive                       |
+| Containerization    | Docker / Docker Compose           |
+| ML                  | XGBoost, LightGBM, CatBoost, LSTM |
+| Data Processing     | Pandas, NumPy                     |
+| Visualization       | Plotly, Matplotlib, Folium        |
+| Dashboard           | Streamlit                         |
+| Data Format         | CSV, JSON, Parquet                |
+| Version Control     | Git / GitHub                      |
+
+---
+
+# 🚀 Getting Started
+
+## 1. Clone the Repository
+
 ```bash
-./stop_demo.sh   # tears down background jobs + Docker cleanly
+git clone https://github.com/Malleshsambu/CrimeScope_AI.git
+cd CrimeScope_AI
 ```
-Dashboard Tour
-Page	What it shows
-🔴 Live Dashboard	Real-time risk score trend, live event feed — toggle between synthetic Demo Mode and real Kafka Live Stream
-🗺️ Crime Heatmap	Folium density heatmap of Chicago with CRITICAL-risk markers
-🤖 ML Prediction	Single-event predictor (pick XGBoost / LightGBM / CatBoost / Compare All 3), LSTM 14-day forecast per district, SHAP explainability
-📊 Data Analysis	Time patterns, crime types, yearly trends, district breakdown — over the full Gold-layer dataset
-⚙️ System Status	Pipeline diagram, per-model load/training status and AUC, Docker container health
-Model Performance
-Round 1 (space + time features only) measured ROC-AUC 0.63 / accuracy 57% on the real dataset — a real, honestly-reported ceiling for how much signal raw lat/lon/time alone carries for violent-vs-not classification.
-Round 2 adds genuinely new signal — location-type risk encoding, finer spatial granularity (beat/ward/community area), hotspot-distance features — and three models trained on an identical feature set for a fair comparison:
+
+---
+
+## 2. Create Python Environment
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+---
+
+## 3. Install Dependencies
+
+```bash
+pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+---
+
+# 🐳 Start the Big Data Infrastructure
+
+Start the Docker services:
+
+```bash
+docker compose up -d
+```
+
+Check running containers:
+
+```bash
+docker compose ps
+```
+
+You should see the project infrastructure including Kafka, HDFS, Hive and Spark services.
+
+---
+
+# ▶️ Run the Complete Demo
+
+The project provides a startup script that automates the environment setup.
+
+Make it executable:
+
+```bash
+chmod +x start_demo.sh
+chmod +x stop_demo.sh
+```
+
+Start the demo:
+
+```bash
+./start_demo.sh
+```
+
+For the complete batch + Hive + streaming pipeline:
+
+```bash
+./start_demo.sh --with-hive
+```
+
+The `--with-hive` option executes the batch/medallion pipeline before starting the streaming components.
+
+---
+
+# 🌐 Access the Services
+
+Once the environment is running:
+
+| Service             | URL                   |
+| ------------------- | --------------------- |
+| Streamlit Dashboard | `http://<VM-IP>:8501` |
+| Hadoop NameNode UI  | `http://<VM-IP>:9870` |
+| Spark UI            | `http://<VM-IP>:8080` |
+
+For a local installation, replace `<VM-IP>` with `localhost` where appropriate.
+
+---
+
+# 🔴 Start Streamlit Manually
+
+If you want to run only the dashboard:
+
+```bash
+streamlit run dashboard/app.py
+```
+
+Or:
+
+```bash
+streamlit run dashboard/app.py \
+    --server.port 8501 \
+    --server.address 0.0.0.0
+```
+
+---
+
+# 📡 Run Kafka Producer Manually
+
+```bash
+python kafka/producer_crimes.py
+```
+
+The producer publishes crime events to:
+
+```text
+crime-events
+```
+
+---
+
+# ⚡ Run Spark Streaming
+
+The streaming processor can be submitted to the Spark environment using:
+
+```bash
+spark-submit spark/stream_processor.py
+```
+
+Inside the Dockerized environment:
+
+```bash
+docker exec spark spark-submit /crimescope/spark/stream_processor.py
+```
+
+---
+
+# 🐝 Run the Hive Batch Pipeline
+
+Create Hive tables:
+
+```bash
+docker exec hive hive -f /crimescope/hive/create_tables.sql
+```
+
+Upload data to HDFS:
+
+```bash
+bash hive/upload_to_hdfs.sh
+```
+
+Run the Spark/Hive loader:
+
+```bash
+docker exec spark spark-submit /crimescope/spark/hive_loader.py
+```
+
+Verify the Hive tables:
+
+```bash
+docker exec spark spark-submit /crimescope/spark/verify_hive.py
+```
+
+---
+
+# 🤖 Train ML Models
+
+The training scripts can be executed individually.
+
+### XGBoost
+
 ```bash
 python ml/train_xgboost.py
+```
+
+### LightGBM
+
+```bash
 python ml/train_lightgbm.py
+```
+
+### CatBoost
+
+```bash
 python ml/train_catboost.py
 ```
-Each writes its metrics to `ml/model_metrics.json`, and the dashboard's System Status page displays live AUC/accuracy per model. Run these against your own copy of the dataset and check that file for current numbers — this README intentionally doesn't hardcode a claimed score that could go stale.
-Known Limitations
-Documented honestly, not hidden:
-The dashboard's live feed and analytics pages read `data/gold_export.csv` (a file-based Gold-layer extract) rather than a live Spark/Hive/JDBC connection. This is a legitimate, common pattern (the same thing a BI tool's "extract" mode does) and keeps training/dashboard data identical — but a fully live Streamlit → Hive query path is the natural next step.
-The streaming path's "advanced cleaning" step uses a fixed bounding box rather than a true IQR outlier filter, since Structured Streaming has no cheap running-quantile primitive and a single micro-batch is too small to compute a meaningful IQR against. The batch layer remains the statistically rigorous source.
-LSTM forecasts require the model to have seen enough history for that specific district; districts outside the trained set fall back to a documented heuristic rather than a silently wrong number.
-Documentation
-CHANGES.md — feature-level changelog across development rounds
-FIXES.md — every identified issue, root cause, and exact fix, numbered and traceable to `# FIX (see FIXES.md #N)` comments in the code
-License
-No license file is currently included in this repository. If you intend to share this publicly, add a `LICENSE` file — MIT is a common permissive choice for portfolio/academic projects if you want others to freely reuse it, or you can mark it "All rights reserved" by default (which is the case with no license file present).
+
+### LSTM
+
+```bash
+python ml/train_lstm.py
+```
+
+The training pipeline automatically prefers the processed:
+
+```text
+data/gold_export.csv
+```
+
+when it is available.
+
 ---
-<div align="center">
-Built as a Big Data Analytics project — CDAC ACTS Pune, PGCP-BDA
-</div>
+
+# 🧪 Data Exploration
+
+Run:
+
+```bash
+python explore.py
+```
+
+This performs exploratory analysis and generates visualizations including:
+
+* Crimes by hour
+* Crime counts by year
+* Top crime types
+* Crime by day of week
+* Violent vs non-violent ratio
+* Violent vs non-violent hourly trends
+
+Charts are saved in:
+
+```text
+plots/
+```
+
+---
+
+# 🛑 Stop the Demo
+
+To stop the complete environment:
+
+```bash
+./stop_demo.sh
+```
+
+Or:
+
+```bash
+docker compose down
+```
+
+---
+
+# 🔐 Data & Security
+
+Large datasets, virtual environments, logs and credentials are intentionally excluded from version control.
+
+The repository ignores files such as:
+
+```text
+venv/
+data/
+logs/
+token.txt
+.env
+__pycache__/
+```
+
+### Never commit:
+
+```text
+API keys
+Passwords
+GitHub tokens
+AWS credentials
+Database credentials
+Private keys
+Large raw datasets
+```
+
+---
+
+# 📈 Key Engineering Concepts Demonstrated
+
+CrimeScope AI demonstrates several concepts relevant to modern Data Engineering and Big Data roles:
+
+### Data Engineering
+
+* ETL / ELT
+* Batch processing
+* Stream processing
+* Data validation
+* Data cleaning
+* Data partitioning
+* Data lineage
+* Medallion architecture
+
+### Big Data
+
+* HDFS
+* Hive
+* Apache Spark
+* Spark SQL
+* Spark Structured Streaming
+* Parquet
+* Distributed processing
+
+### Streaming
+
+* Kafka producers
+* Kafka topics
+* Event-driven architecture
+* Micro-batch processing
+* Checkpointing
+* Fault tolerance
+
+### Machine Learning
+
+* Feature engineering
+* Classification
+* Gradient boosting
+* Time-series modeling
+* Model comparison
+* Probability-based risk scoring
+
+### Visualization
+
+* Streamlit
+* Plotly
+* Folium
+* Interactive heatmaps
+* Real-time event monitoring
+
+### DevOps / Infrastructure
+
+* Docker
+* Docker Compose
+* Linux
+* Shell scripting
+* Git
+* GitHub
+
+---
+
+# 🎯 Project Objectives
+
+The main objectives of CrimeScope AI are to:
+
+1. Process large-scale historical crime data.
+2. Build a reliable batch data pipeline.
+3. Implement real-time crime-event streaming.
+4. Separate raw, cleaned and analytical data using Medallion Architecture.
+5. Store distributed data using HDFS.
+6. Query structured Big Data using Hive.
+7. Process streaming events using Spark Structured Streaming.
+8. Engineer features for Machine Learning.
+9. Predict crime-risk levels using ML models.
+10. Visualize crime patterns geographically.
+11. Build an interactive real-time analytics dashboard.
+12. Demonstrate an end-to-end Big Data architecture using containerized infrastructure.
+
+---
+
+# 💡 Why This Project?
+
+Traditional crime analysis often relies on historical reports and static dashboards.
+
+CrimeScope AI demonstrates a more modern architecture where:
+
+```text
+Historical Data
+      +
+Real-Time Events
+      ↓
+Big Data Processing
+      ↓
+Clean + Feature-Engineered Data
+      ↓
+Machine Learning
+      ↓
+Risk Scoring
+      ↓
+Interactive Intelligence Dashboard
+```
+
+The goal is to demonstrate how data engineering, streaming systems and machine learning can work together in a single end-to-end platform.
+
+---
+
+# 🧑‍💻 Skills Demonstrated
+
+Through this project, the following technical skills are demonstrated:
+
+```text
+Python
+SQL
+Apache Kafka
+Apache Spark
+Spark Structured Streaming
+HDFS
+Apache Hive
+Docker
+Docker Compose
+Pandas
+NumPy
+Scikit-learn
+XGBoost
+LightGBM
+CatBoost
+LSTM
+Streamlit
+Plotly
+Folium
+Linux
+Shell Scripting
+Git
+GitHub
+```
+
+---
+
+# ⚠️ Disclaimer
+
+CrimeScope AI is an **educational and technical demonstration project**.
+
+The predictions and risk scores are intended for demonstrating Big Data, Machine Learning and real-time analytics concepts. They should **not** be interpreted as definitive predictions of criminal behavior or used as a basis for real-world law-enforcement decisions.
+
+---
+
+# 👨‍💻 Author
+
+### Mallesh Sambu
+
+**GitHub:**
+https://github.com/Malleshsambu
+
+**Project:**
+https://github.com/Malleshsambu/CrimeScope_AI
+
+---
+
+## ⭐ If you find this project interesting
+
+Consider giving the repository a ⭐ on GitHub.
+
+---
+
+### Built with
+
+**Python • Kafka • Spark • HDFS • Hive • Docker • Machine Learning • Streamlit**
